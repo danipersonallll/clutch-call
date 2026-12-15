@@ -24,3 +24,19 @@
   fan in line finishes their full 90 seconds.
 
 <!-- Add dated entries + screenshots for each Junie/WebStorm session below. -->
+
+### 2026-12-15 (night) — JetBrains licenses live, Junie installed, license block hit
+- Redeemed both hackathon participant codes: **All Products Pack** and
+  **JetBrains AI Ultimate** active on the JetBrains Account until 15 Feb 2027,
+  no payment method added.
+- Installed **Junie CLI v26.12.1** on Windows, cloned this repo, signed in with
+  the JetBrains Account, trusted the project so `.junie/guidelines.md` loads.
+  `/account` confirms: License JetBrains AI Ultimate, balance 35 credits.
+- First real Junie task (review repo + run tests + implement pause) failed
+  immediately: "Your license has been blocked. Contact support for assistance."
+  Same error after restart and across models (GPT-6.1 Terra, Claude Haiku 5.5).
+  No pending AI terms acceptance on the account page; both subscriptions show
+  active with no blocked/suspended notice.
+- Filed a JetBrains support request the same night with the exact error and
+  account state. WebStorm install is next, so IDE work continues while the
+  Junie block is resolved.
