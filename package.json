@@ -1,0 +1,1 @@
+{"description":"CLUTCH CALL — 90-second booth mini game for Cloud9 x JetBrains hackathon (Event Mini Game)","name":"clutch-call","private":true,"scripts":{"serve":"python3 -m http.server 8080","test":"node --test tests/logic.test.mjs"},"type":"module","version":"0.1.0"}
