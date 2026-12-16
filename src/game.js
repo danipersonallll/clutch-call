@@ -27,14 +27,18 @@ resize();
 // ---------- sound ----------
 let AC = null, muted = localStorage.getItem("clutch-call-muted") === "1";
 function audio() {
-  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
-  if (AC.state === "suspended") AC.resume();
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+  } catch { AC = null; }
   return AC;
 }
 function tone(freq, dur, type = "square", vol = 0.05, slide = 0) {
   if (muted) return;
   try {
-    const ac = audio(), o = ac.createOscillator(), g = ac.createGain();
+    const ac = audio();
+    if (!ac) return;
+    const o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.value = freq;
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), ac.currentTime + dur);
     g.gain.setValueAtTime(vol, ac.currentTime);
@@ -103,7 +107,7 @@ function renderBoard(el) {
 
 // ---------- flow ----------
 function show(id) {
-  for (const s of ["screen-menu", "screen-draft", "screen-pause", "screen-over"]) $(s).hidden = s !== id;
+  for (const s of ["screen-menu", "screen-draft", "screen-pause", "screen-over", "screen-board"]) $(s).hidden = s !== id;
   const inGame = id === null;
   $("hud").hidden = !inGame && S.mode !== "draft" && S.mode !== "paused";
   $("card-tray").hidden = $("hud").hidden;
@@ -800,6 +804,16 @@ if (params.has("autostart") || params.has("draft") || params.has("qa") || params
     for (let i = 0; i < 60 * 14; i++) update(1 / 60);
     keys.d = false;
   }
+}
+if (IS_BOARD) {
+  S.mode = "board";
+  show("screen-board");
+  $("hud").hidden = true;
+  $("card-tray").hidden = true;
+  renderBoothBoard(null);
+  if (bc) bc.onmessage = (e) => renderBoothBoard(e.data);
+  window.addEventListener("storage", () => renderBoothBoard(null));
+  setInterval(() => renderBoothBoard(null), 5000);
 }
 window.__clutch = S;
 if ("serviceWorker" in navigator) {
