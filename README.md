@@ -11,7 +11,7 @@ daily-seed leaderboard — every player that day faces the exact same arena.
 | Action | Desktop | Touch |
 |---|---|---|
 | Move | WASD / arrow keys | Left thumb stick |
-| Aim + fire | Hold mouse | Hold right side |
+| Aim + fire | Hold mouse or Space | Hold right side |
 | Draft a card | Click or press 1/2/3 | Tap a card |
 | Pause | Esc or P | ❚❚ button |
 

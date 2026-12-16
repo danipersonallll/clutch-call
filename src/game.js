@@ -200,7 +200,7 @@ function update(dt) {
   const ay = aiming ? touchAim.y : mouse.y;
   p.angle = Math.atan2(ay - p.y, ax - p.x);
   p.fireCd -= dt;
-  if ((mouse.down || aiming) && p.fireCd <= 0) {
+  if ((mouse.down || aiming || keys[" "]) && p.fireCd <= 0) {
     p.fireCd = 1 / p.fireRate;
     const angles = [0];
     for (let i = 1; i <= p.spread; i++) angles.push(i * 0.13, -i * 0.13);
@@ -410,6 +410,7 @@ requestAnimationFrame(frame);
 
 // ---------- input ----------
 window.addEventListener("keydown", (e) => {
+  if (e.key === " " && S.mode === "playing") e.preventDefault();
   keys[e.key.toLowerCase()] = true;
   if (S.mode === "draft" && ["1", "2", "3"].includes(e.key)) pickCard(Number(e.key) - 1);
   if (S.mode === "menu" && (e.key === "Enter" || e.key === " ")) startRun();
