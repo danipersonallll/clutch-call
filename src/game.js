@@ -62,7 +62,7 @@ const S = {
   score: 0, combo: 0, comboTimer: 0, shots: 0, hits: 0, kills: 0,
   owned: [], draftPicks: [], shake: 0, flash: 0, elapsed: 0, hp: 3, maxHp: 3,
   player: null, bullets: [], enemies: [], particles: [], pickups: [],
-  spawnTimer: 0, saved: false,
+  spawnTimer: 0, saved: false, floaters: [], countT: 0, attract: false, lastWholeSec: 90, comboMark: 0,
 };
 const keys = {};
 const mouse = { x: W / 2, y: H / 3, down: false };
@@ -84,7 +84,7 @@ function resetRun() {
   S.score = 0; S.combo = 0; S.comboTimer = 0;
   S.shots = 0; S.hits = 0; S.kills = 0;
   S.owned = []; S.bullets = []; S.enemies = []; S.particles = []; S.pickups = [];
-  S.spawnTimer = 0; S.elapsed = 0; S.saved = false; S.hp = S.maxHp;
+  S.spawnTimer = 0; S.elapsed = 0; S.saved = false; S.hp = S.maxHp; S.floaters = []; S.lastWholeSec = GAME_SECONDS; S.comboMark = 0;
   S.player = newPlayer();
   renderTray();
 }
@@ -110,10 +110,35 @@ function show(id) {
 }
 function startRun() {
   audio();
+  S.attract = false;
+  $("attract-label").hidden = true;
   resetRun();
   for (let i = 0; i < 4; i++) spawnEnemy();
+  S.mode = "countdown";
+  S.countT = 3.2;
+  show(null);
+  $("countdown").hidden = false;
+  $("countdown").textContent = "3";
+  tone(440, 0.15, "triangle", 0.07);
+}
+function startAttract() {
+  resetRun();
+  S.attract = true;
+  S.timeLeft = 9999; S.nextDraftAt = -1; S.hp = S.maxHp;
+  for (let i = 0; i < 6; i++) spawnEnemy();
   S.mode = "playing";
   show(null);
+  $("hud").hidden = true;
+  $("card-tray").hidden = true;
+  $("attract-label").hidden = false;
+}
+function exitAttract() {
+  S.attract = false;
+  $("attract-label").hidden = true;
+  S.mode = "menu"; S.enemies = []; S.bullets = []; S.particles = []; S.pickups = []; S.floaters = [];
+  renderBoard($("menu-board"));
+  show("screen-menu");
+  idleSince = performance.now();
 }
 function openDraft() {
   S.mode = "draft";
@@ -214,11 +239,50 @@ function burst(x, y, color, n = 14) {
 }
 
 // ---------- update ----------
+function announce(text) {
+  const el = $("announce");
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(announce._t);
+  announce._t = setTimeout(() => { el.hidden = true; }, 1400);
+}
 function update(dt) {
+  if (S.mode === "countdown") {
+    S.countT -= dt;
+    const n = Math.ceil(S.countT - 0.2);
+    if (n >= 1 && $("countdown").textContent !== String(n)) {
+      $("countdown").textContent = String(n);
+      tone(440, 0.15, "triangle", 0.07);
+    }
+    if (S.countT <= 0.2) {
+      $("countdown").hidden = true;
+      S.mode = "playing";
+      announce("CLUTCH!");
+      tone(880, 0.25, "triangle", 0.09);
+    }
+    return;
+  }
   if (S.mode !== "playing") return;
+  if (S.attract) {
+    const p0 = S.player;
+    const t = performance.now() / 1000;
+    keys.w = p0.y > H / 2 + Math.sin(t * 0.9) * H * 0.28;
+    keys.s = !keys.w;
+    keys.a = p0.x > W / 2 + Math.cos(t * 0.7) * W * 0.3;
+    keys.d = !keys.a;
+    let best = null, bd = 1e9;
+    for (const e of S.enemies) { const d = Math.hypot(e.x - p0.x, e.y - p0.y); if (d < bd) { bd = d; best = e; } }
+    if (best) { mouse.x = best.x; mouse.y = best.y; mouse.down = true; }
+    S.hp = S.maxHp;
+  }
   const p = S.player;
   S.elapsed += dt;
   S.timeLeft -= dt;
+  const whole = Math.ceil(S.timeLeft);
+  if (!S.attract && whole !== S.lastWholeSec) {
+    S.lastWholeSec = whole;
+    if (whole <= 10 && whole > 0) tone(990, 0.09, "square", 0.045);
+  }
   if (S.timeLeft <= S.nextDraftAt && S.nextDraftAt > 0) {
     S.nextDraftAt -= CARD_EVERY_SECONDS;
     openDraft();
@@ -258,7 +322,7 @@ function update(dt) {
 
   // combo decay
   S.comboTimer -= dt;
-  if (S.comboTimer <= 0) S.combo = 0;
+  if (S.comboTimer <= 0) { S.combo = 0; S.comboMark = 0; }
 
   // spawn curve: faster as the clock runs down
   S.spawnTimer -= dt;
@@ -307,7 +371,14 @@ function update(dt) {
     if (e.hp <= 0 && !e.rammed) {
       S.kills += 1; S.combo += 1; S.comboTimer = 2.5;
       sfx.kill();
-      S.score += Math.round(killScore(e.tier, S.combo) * p.scoreMult);
+      const gained = Math.round(killScore(e.tier, S.combo) * p.scoreMult);
+      S.score += gained;
+      S.floaters.push({ x: e.x, y: e.y - 14, text: "+" + gained, life: 0.8 });
+      const mark = S.combo >= 20 ? 20 : S.combo >= 12 ? 12 : S.combo >= 7 ? 7 : S.combo >= 4 ? 4 : 0;
+      if (mark > S.comboMark) {
+        S.comboMark = mark;
+        announce(mark >= 20 ? "CLUTCH GOD MODE!" : mark >= 12 ? "RAMPAGE!" : mark >= 7 ? "ON FIRE!" : "COMBO ×" + mark);
+      }
       burst(e.x, e.y, TIERS[e.tier].color, e.tier === "tank" ? 30 : 14);
       if (e.tier === "core" || S.rng() > 0.86) {
         S.pickups.push({ x: e.x, y: e.y, r: 9, life: 6, vx: 0, vy: 0 });
@@ -330,6 +401,8 @@ function update(dt) {
   }
   S.pickups = S.pickups.filter((pk) => pk.life > 0);
 
+  for (const f of S.floaters) { f.y -= 46 * dt; f.life -= dt; }
+  S.floaters = S.floaters.filter((f) => f.life > 0);
   for (const pt of S.particles) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; }
   S.particles = S.particles.filter((pt) => pt.life > 0);
   S.shake = Math.max(0, S.shake - dt * 26);
@@ -435,6 +508,22 @@ function draw() {
   }
   ctx.restore();
 
+  ctx.font = "900 17px " + getComputedStyle(document.body).fontFamily;
+  ctx.textAlign = "center";
+  for (const f of S.floaters) {
+    ctx.globalAlpha = Math.max(0, f.life * 1.6);
+    ctx.fillStyle = "#ffc53d";
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  if (S.mode === "playing" && S.hp === 1 && !S.attract) {
+    const pulse = 0.16 + Math.sin(performance.now() / 160) * 0.08;
+    const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.72);
+    grad.addColorStop(0, "rgba(255,77,109,0)");
+    grad.addColorStop(1, `rgba(255,77,109,${pulse})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+  }
   if (S.flash > 0) {
     ctx.fillStyle = `rgba(255,77,109,${S.flash * 0.55})`;
     ctx.fillRect(0, 0, W, H);
@@ -449,9 +538,11 @@ function draw() {
 }
 
 let last = performance.now();
+let idleSince = performance.now();
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
+  if (S.mode === "menu" && performance.now() - idleSince > 8000) startAttract();
   update(dt);
   draw();
   requestAnimationFrame(frame);
@@ -461,6 +552,8 @@ requestAnimationFrame(frame);
 // ---------- input ----------
 window.addEventListener("keydown", (e) => {
   if (e.target && e.target.tagName === "INPUT") return;
+  idleSince = performance.now();
+  if (S.attract) { exitAttract(); return; }
   if (e.key === " " && S.mode === "playing") e.preventDefault();
   keys[e.key.toLowerCase()] = true;
   if (S.mode === "draft" && ["1", "2", "3"].includes(e.key)) pickCard(Number(e.key) - 1);
@@ -480,11 +573,13 @@ window.addEventListener("blur", () => {
   mouse.down = false;
 });
 canvas.addEventListener("mousemove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
-canvas.addEventListener("mousedown", (e) => { mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; });
+canvas.addEventListener("mousedown", (e) => { idleSince = performance.now(); if (S.attract) { exitAttract(); return; } mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; });
 window.addEventListener("mouseup", () => { mouse.down = false; });
 
 canvas.addEventListener("touchstart", (e) => {
   e.preventDefault();
+  idleSince = performance.now();
+  if (S.attract) { exitAttract(); return; }
   for (const t of e.changedTouches) {
     if (t.clientX < W / 2 && touchMove.id === null) {
       touchMove.id = t.identifier; touchMove.sx = t.clientX; touchMove.sy = t.clientY;
@@ -534,6 +629,7 @@ $("btn-pause-menu").addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => { if (document.hidden) pauseRun(); });
 $("btn-again").addEventListener("click", startRun);
 $("btn-menu").addEventListener("click", () => {
+  idleSince = performance.now();
   S.mode = "menu"; S.enemies = []; S.bullets = []; S.particles = []; S.pickups = [];
   renderBoard($("menu-board"));
   show("screen-menu");
