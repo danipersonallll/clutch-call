@@ -18,6 +18,7 @@
     <div class="hud-box"><span class="hud-label">SCORE</span><strong id="hud-score">0</strong></div>
     <div class="hud-box center"><span class="hud-label">TIME</span><strong id="hud-time">90</strong></div>
     <div class="hud-box"><span class="hud-label">COMBO</span><strong id="hud-combo">×1.0</strong></div>
+    <button id="btn-pause" aria-label="Pause game">❚❚</button>
   </header>
   <div id="card-tray" hidden aria-label="Active tactical cards"></div>
 
@@ -43,6 +44,17 @@
     <h2 class="draft-title">MAKE THE CALL</h2>
     <div id="draft-cards"></div>
     <p class="hint">Click a card or press 1 · 2 · 3</p>
+  </section>
+
+  <section id="screen-pause" class="screen overlay" hidden>
+    <p class="eyebrow">TIMEOUT</p>
+    <h2 class="draft-title">PAUSED</h2>
+    <p class="hint">Esc / P to resume</p>
+    <div class="row">
+      <button id="btn-resume" class="cta">▶ RESUME</button>
+      <button id="btn-restart" class="ghost">↻ RESTART</button>
+      <button id="btn-pause-menu" class="ghost">MENU</button>
+    </div>
   </section>
 
   <section id="screen-over" class="screen overlay" hidden>

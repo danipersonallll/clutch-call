@@ -20,7 +20,7 @@ resize();
 
 // ---------- state ----------
 const S = {
-  mode: "menu", // menu | playing | draft | over
+  mode: "menu", // menu | playing | draft | paused | over
   rng: createRng(dailySeed()),
   timeLeft: GAME_SECONDS,
   nextDraftAt: GAME_SECONDS - CARD_EVERY_SECONDS,
@@ -68,9 +68,9 @@ function renderBoard(el) {
 
 // ---------- flow ----------
 function show(id) {
-  for (const s of ["screen-menu", "screen-draft", "screen-over"]) $(s).hidden = s !== id;
+  for (const s of ["screen-menu", "screen-draft", "screen-pause", "screen-over"]) $(s).hidden = s !== id;
   const inGame = id === null;
-  $("hud").hidden = !inGame && S.mode !== "draft";
+  $("hud").hidden = !inGame && S.mode !== "draft" && S.mode !== "paused";
   $("card-tray").hidden = $("hud").hidden;
 }
 function startRun() {
@@ -92,6 +92,17 @@ function openDraft() {
     btn.addEventListener("click", () => pickCard(Number(btn.dataset.i)));
   }
   show("screen-draft");
+}
+function pauseRun() {
+  if (S.mode !== "playing") return;
+  S.mode = "paused";
+  mouse.down = false;
+  show("screen-pause");
+}
+function resumeRun() {
+  if (S.mode !== "paused") return;
+  S.mode = "playing";
+  show(null);
 }
 function pickCard(i) {
   const card = S.draftPicks[i];
@@ -402,6 +413,9 @@ window.addEventListener("keydown", (e) => {
   keys[e.key.toLowerCase()] = true;
   if (S.mode === "draft" && ["1", "2", "3"].includes(e.key)) pickCard(Number(e.key) - 1);
   if (S.mode === "menu" && (e.key === "Enter" || e.key === " ")) startRun();
+  if ((e.key === "Escape" || e.key.toLowerCase() === "p") && (S.mode === "playing" || S.mode === "paused")) {
+    S.mode === "playing" ? pauseRun() : resumeRun();
+  }
 });
 window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 canvas.addEventListener("mousemove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
@@ -442,6 +456,15 @@ canvas.addEventListener("touchcancel", endTouch);
 
 // ---------- buttons ----------
 $("btn-start").addEventListener("click", startRun);
+$("btn-pause").addEventListener("click", pauseRun);
+$("btn-resume").addEventListener("click", resumeRun);
+$("btn-restart").addEventListener("click", startRun);
+$("btn-pause-menu").addEventListener("click", () => {
+  S.mode = "menu"; S.enemies = []; S.bullets = []; S.particles = []; S.pickups = [];
+  renderBoard($("menu-board"));
+  show("screen-menu");
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) pauseRun(); });
 $("btn-again").addEventListener("click", startRun);
 $("btn-menu").addEventListener("click", () => {
   S.mode = "menu"; S.enemies = []; S.bullets = []; S.particles = []; S.pickups = [];
@@ -465,9 +488,10 @@ renderBoard($("menu-board"));
 S.player = newPlayer();
 // QA/demo deep links: ?autostart=1 jumps into a run, ?draft=1 opens the card draft.
 const params = new URLSearchParams(location.search);
-if (params.has("autostart") || params.has("draft") || params.has("qa")) {
+if (params.has("autostart") || params.has("draft") || params.has("qa") || params.has("pause")) {
   startRun();
   if (params.has("draft")) openDraft();
+  if (params.has("pause")) { for (let i = 0; i < 60 * 6; i++) update(1 / 60); pauseRun(); }
   if (params.has("qa")) {
     // Deterministic smoke run for screenshots: 14s of simulated play.
     mouse.down = true; mouse.x = W * 0.82; mouse.y = H * 0.3;

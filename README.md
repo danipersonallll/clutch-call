@@ -13,6 +13,7 @@ daily-seed leaderboard — every player that day faces the exact same arena.
 | Move | WASD / arrow keys | Left thumb stick |
 | Aim + fire | Hold mouse | Hold right side |
 | Draft a card | Click or press 1/2/3 | Tap a card |
+| Pause | Esc or P | ❚❚ button |
 
 - Every 15 seconds the fight pauses for a **tactical draft**: pick 1 of 3 cards
   (Rapid Trigger, Triple Tap, Piercing Rounds, Core Magnet, Overclock, Second Wind).
