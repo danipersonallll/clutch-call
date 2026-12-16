@@ -1,5 +1,6 @@
 // CLUTCH CALL offline cache — booth Wi-Fi cannot be trusted.
-const CACHE = "clutch-call-v1";
+// Network-first so updates land immediately; cache is the offline fallback.
+const CACHE = "clutch-call-v3";
 const ASSETS = ["./", "index.html", "styles.css", "src/game.js", "src/logic.js", "manifest.webmanifest", "assets/icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -13,6 +14,12 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request).catch(() => caches.match("index.html")))
+    fetch(e.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(e.request).then((hit) => hit || caches.match("index.html")))
   );
 });
