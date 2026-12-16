@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createRng, dailySeed, draftCards, killScore,
-  accuracyBonus, rankForScore, insertScore, GAME_SECONDS,
+  accuracyBonus, rankForScore, insertScore, escapeHtml, sanitizeBoard, GAME_SECONDS,
 } from "../src/logic.js";
 
 test("daily seed is stable within a day and changes across days", () => {
@@ -57,4 +57,16 @@ test("leaderboard keeps top 10 sorted", () => {
 
 test("booth session length is 90 seconds", () => {
   assert.equal(GAME_SECONDS, 90);
+});
+
+test("leaderboard names are escaped", () => {
+  assert.equal(escapeHtml('<svg onload="x">'), "&lt;svg onload=&quot;x&quot;&gt;");
+});
+
+test("corrupt leaderboard data is sanitized", () => {
+  assert.deepEqual(sanitizeBoard("nope"), []);
+  assert.deepEqual(
+    sanitizeBoard([{ name: "ACE", score: 500 }, { name: 3, score: 9 }, null, { name: "B", score: "x" }]),
+    [{ name: "ACE", score: 500 }],
+  );
 });

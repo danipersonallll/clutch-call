@@ -84,3 +84,20 @@ export function rankForScore(score) {
 export function insertScore(board, entry) {
   return [...board, entry].sort((a, b) => b.score - a.score).slice(0, 10);
 }
+
+/** Escape user text before it goes into leaderboard HTML. */
+export function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+/** Keep only well-formed leaderboard entries (guards corrupt localStorage). */
+export function sanitizeBoard(board) {
+  if (!Array.isArray(board)) return [];
+  return board
+    .filter((e) => e && typeof e.name === "string" && Number.isFinite(e.score))
+    .map((e) => ({ name: e.name.slice(0, 10), score: Math.max(0, Math.floor(e.score)) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10);
+}

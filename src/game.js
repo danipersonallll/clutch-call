@@ -1,6 +1,6 @@
 import {
   GAME_SECONDS, CARD_EVERY_SECONDS, createRng, dailySeed,
-  draftCards, killScore, accuracyBonus, rankForScore, insertScore,
+  draftCards, killScore, accuracyBonus, rankForScore, insertScore, escapeHtml, sanitizeBoard,
 } from "./logic.js";
 
 const canvas = document.getElementById("game");
@@ -15,7 +15,13 @@ function resize() {
   canvas.width = W * DPR; canvas.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-window.addEventListener("resize", resize);
+window.addEventListener("resize", () => {
+  resize();
+  if (S.player) {
+    S.player.x = Math.max(S.player.r, Math.min(W - S.player.r, S.player.x));
+    S.player.y = Math.max(S.player.r, Math.min(H - S.player.r, S.player.y));
+  }
+});
 resize();
 
 // ---------- sound ----------
@@ -85,13 +91,13 @@ function resetRun() {
 
 // ---------- leaderboard ----------
 function loadBoard() {
-  try { return JSON.parse(localStorage.getItem(BOARD_KEY)) || []; }
+  try { return sanitizeBoard(JSON.parse(localStorage.getItem(BOARD_KEY))); }
   catch { return []; }
 }
 function renderBoard(el) {
   const board = loadBoard();
   el.innerHTML = board.length
-    ? board.map((e, i) => `<li><span>${i + 1}. ${e.name}</span><strong>${e.score.toLocaleString()}</strong></li>`).join("")
+    ? board.map((e, i) => `<li><span>${i + 1}. ${escapeHtml(e.name)}</span><strong>${e.score.toLocaleString()}</strong></li>`).join("")
     : `<li class="empty">No runs yet — be the first call.</li>`;
 }
 
@@ -454,6 +460,7 @@ requestAnimationFrame(frame);
 
 // ---------- input ----------
 window.addEventListener("keydown", (e) => {
+  if (e.target && e.target.tagName === "INPUT") return;
   if (e.key === " " && S.mode === "playing") e.preventDefault();
   keys[e.key.toLowerCase()] = true;
   if (S.mode === "draft" && ["1", "2", "3"].includes(e.key)) pickCard(Number(e.key) - 1);
@@ -468,6 +475,10 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+window.addEventListener("blur", () => {
+  for (const k of Object.keys(keys)) keys[k] = false;
+  mouse.down = false;
+});
 canvas.addEventListener("mousemove", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener("mousedown", (e) => { mouse.down = true; mouse.x = e.clientX; mouse.y = e.clientY; });
 window.addEventListener("mouseup", () => { mouse.down = false; });
