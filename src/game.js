@@ -334,8 +334,9 @@ function update(dt) {
   p.x = Math.max(p.r, Math.min(W - p.r, p.x + (mx / mag) * p.speed * dt * (mx || my ? 1 : 0)));
   p.y = Math.max(p.r, Math.min(H - p.r, p.y + (my / mag) * p.speed * dt * (mx || my ? 1 : 0)));
   p.invuln = Math.max(0, p.invuln - dt);
-  if ((dx || dy) && S.rng() > 0.35) {
-    S.particles.push({ x: p.x - dx * 16, y: p.y - dy * 16, vx: -dx * 40, vy: -dy * 40, life: 0.32, color: "#29c7ff" });
+  if ((mx || my) && S.rng() > 0.35) {
+    const tx = mx / mag, ty = my / mag;
+    S.particles.push({ x: p.x - tx * 16, y: p.y - ty * 16, vx: -tx * 40, vy: -ty * 40, life: 0.32, color: "#29c7ff" });
   }
 
   // aim + fire
