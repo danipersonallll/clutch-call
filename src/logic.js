@@ -39,7 +39,7 @@ export const CARDS = [
   { id: "pierce", name: "PIERCING ROUNDS", desc: "Bullets pass through targets", icon: "→" },
   { id: "magnet", name: "CORE MAGNET", desc: "Pickups fly to you", icon: "◎" },
   { id: "overclock", name: "OVERCLOCK", desc: "Move speed +25%, score +10%", icon: "⚡" },
-  { id: "secondwind", name: "SECOND WIND", desc: "+8 seconds on the clock", icon: "↺" },
+  { id: "secondwind", name: "SECOND WIND", desc: "+8 seconds and +1 HP", icon: "↺" },
 ];
 
 /** Pick 3 distinct cards for a draft, deterministic from the run RNG. */

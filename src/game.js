@@ -25,7 +25,7 @@ const S = {
   timeLeft: GAME_SECONDS,
   nextDraftAt: GAME_SECONDS - CARD_EVERY_SECONDS,
   score: 0, combo: 0, comboTimer: 0, shots: 0, hits: 0, kills: 0,
-  owned: [], draftPicks: [], shake: 0, flash: 0, elapsed: 0,
+  owned: [], draftPicks: [], shake: 0, flash: 0, elapsed: 0, hp: 3, maxHp: 3,
   player: null, bullets: [], enemies: [], particles: [], pickups: [],
   spawnTimer: 0, saved: false,
 };
@@ -49,7 +49,7 @@ function resetRun() {
   S.score = 0; S.combo = 0; S.comboTimer = 0;
   S.shots = 0; S.hits = 0; S.kills = 0;
   S.owned = []; S.bullets = []; S.enemies = []; S.particles = []; S.pickups = [];
-  S.spawnTimer = 0; S.elapsed = 0; S.saved = false;
+  S.spawnTimer = 0; S.elapsed = 0; S.saved = false; S.hp = S.maxHp;
   S.player = newPlayer();
   renderTray();
 }
@@ -113,7 +113,7 @@ function pickCard(i) {
   if (card.id === "pierce") p.pierce = true;
   if (card.id === "magnet") p.magnet = true;
   if (card.id === "overclock") { p.speed *= 1.25; p.scoreMult *= 1.1; }
-  if (card.id === "secondwind") S.timeLeft += 8;
+  if (card.id === "secondwind") { S.timeLeft += 8; S.hp = Math.min(S.maxHp, S.hp + 1); }
   if (card.id !== "secondwind") S.owned.push(card.id);
   renderTray();
   S.mode = "playing";
@@ -122,11 +122,12 @@ function pickCard(i) {
 function renderTray() {
   $("card-tray").innerHTML = S.owned.map((id) => `<span class="chip">${id.toUpperCase()}</span>`).join("");
 }
-function endRun() {
+function endRun(reason = "time") {
   S.mode = "over";
   const bonus = accuracyBonus(S.shots, S.hits);
   S.score += bonus;
   const acc = S.shots ? Math.round((S.hits / S.shots) * 100) : 0;
+  $("over-eyebrow").textContent = reason === "hp" ? "KNOCKED OUT — FINAL CALL" : "TIME — FINAL CALL";
   $("over-rank").textContent = rankForScore(S.score);
   $("over-score").textContent = S.score.toLocaleString();
   $("over-stats").textContent =
@@ -235,10 +236,12 @@ function update(dt) {
     e.y += Math.sin(a) * e.speed * dt;
     e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
     if (p.invuln <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
-      // booth-friendly: no death — combo breaks, brief shield, enemy pops
+      // rammed: lose 1 HP, combo breaks, brief shield, enemy pops
       S.combo = 0; p.invuln = 1.2; S.shake = 9; S.flash = 0.25;
+      S.hp -= 1;
       burst(e.x, e.y, "#ffffff", 18);
       e.hp = 0; e.rammed = true;
+      if (S.hp <= 0) { S.hp = 0; endRun("hp"); return; }
     }
   }
 
@@ -276,7 +279,8 @@ function update(dt) {
     const d = Math.hypot(p.x - pk.x, p.y - pk.y);
     if (p.magnet && d < 220) { pk.x += ((p.x - pk.x) / d) * 340 * dt; pk.y += ((p.y - pk.y) / d) * 340 * dt; }
     if (d < p.r + pk.r + 4) {
-      pk.life = 0; S.score += 250; S.comboTimer = 2.5;
+      pk.life = 0; S.comboTimer = 2.5;
+      if (S.hp < S.maxHp && S.rng() > 0.55) S.hp += 1; else S.score += 250;
       burst(pk.x, pk.y, "#ffc53d", 10);
     }
   }
@@ -292,6 +296,8 @@ function update(dt) {
   const tEl = $("hud-time");
   tEl.textContent = Math.ceil(S.timeLeft);
   tEl.classList.toggle("low", S.timeLeft <= 10);
+  $("hud-hp").textContent = "♥".repeat(S.hp) + "♡".repeat(S.maxHp - S.hp);
+  $("hud-hp").style.color = S.hp === 1 ? "#ff4d6d" : "";
   $("hud-combo").textContent = "×" + (1 + Math.min(S.combo, 20) * 0.1).toFixed(1);
 }
 

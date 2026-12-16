@@ -16,6 +16,7 @@
 
   <header id="hud" hidden>
     <div class="hud-box"><span class="hud-label">SCORE</span><strong id="hud-score">0</strong></div>
+    <div class="hud-box"><span class="hud-label">HP</span><strong id="hud-hp">♥♥♥</strong></div>
     <div class="hud-box center"><span class="hud-label">TIME</span><strong id="hud-time">90</strong></div>
     <div class="hud-box"><span class="hud-label">COMBO</span><strong id="hud-combo">×1.0</strong></div>
     <button id="btn-pause" aria-label="Pause game">❚❚</button>
@@ -58,7 +59,7 @@
   </section>
 
   <section id="screen-over" class="screen overlay" hidden>
-    <p class="eyebrow">TIME — FINAL CALL</p>
+    <p class="eyebrow" id="over-eyebrow">TIME — FINAL CALL</p>
     <h2 id="over-rank">ACE</h2>
     <p class="final-score" id="over-score">0</p>
     <p class="stats" id="over-stats"></p>
