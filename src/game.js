@@ -396,7 +396,7 @@ function update(dt) {
       pk.life = 0; S.comboTimer = 2.5;
       if (S.hp < S.maxHp && S.rng() > 0.55) S.hp += 1; else S.score += 250;
       sfx.pickup();
-      burst(pk.x, pk.y, "#ffc53d", 10);
+      burst(pk.x, pk.y, "#2ee66b", 10);
     }
   }
   S.pickups = S.pickups.filter((pk) => pk.life > 0);
@@ -473,8 +473,19 @@ function draw() {
   if (S.shake > 0) ctx.translate((Math.random() - 0.5) * S.shake, (Math.random() - 0.5) * S.shake);
 
   for (const pk of S.pickups) {
-    ctx.fillStyle = "#ffc53d";
-    ctx.beginPath(); ctx.arc(pk.x, pk.y, pk.r + Math.sin(S.elapsed * 8) * 2, 0, Math.PI * 2); ctx.fill();
+    // emerald cross — never confused with the yellow Runner
+    const pr = pk.r + Math.sin(S.elapsed * 8) * 2;
+    ctx.fillStyle = "#2ee66b";
+    ctx.beginPath();
+    ctx.moveTo(pk.x - pr * 0.38, pk.y - pr); ctx.lineTo(pk.x + pr * 0.38, pk.y - pr);
+    ctx.lineTo(pk.x + pr * 0.38, pk.y - pr * 0.38); ctx.lineTo(pk.x + pr, pk.y - pr * 0.38);
+    ctx.lineTo(pk.x + pr, pk.y + pr * 0.38); ctx.lineTo(pk.x + pr * 0.38, pk.y + pr * 0.38);
+    ctx.lineTo(pk.x + pr * 0.38, pk.y + pr); ctx.lineTo(pk.x - pr * 0.38, pk.y + pr);
+    ctx.lineTo(pk.x - pr * 0.38, pk.y + pr * 0.38); ctx.lineTo(pk.x - pr, pk.y + pr * 0.38);
+    ctx.lineTo(pk.x - pr, pk.y - pr * 0.38); ctx.lineTo(pk.x - pr * 0.38, pk.y - pr * 0.38);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(46,230,107,.55)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(pk.x, pk.y, pr + 6, 0, Math.PI * 2); ctx.stroke();
   }
   for (const e of S.enemies) drawShape(e);
 
