@@ -177,7 +177,20 @@ function pickCard(i) {
   if (card.id === "magnet") p.magnet = true;
   if (card.id === "overclock") { p.speed *= 1.25; p.scoreMult *= 1.1; }
   if (card.id === "secondwind") { S.timeLeft += 8; S.hp = Math.min(S.maxHp, S.hp + 1); }
-  if (card.id !== "secondwind") S.owned.push(card.id);
+  if (card.id === "nova") {
+    let gained = 0;
+    for (const e of S.enemies) {
+      gained += killScore(e.tier, S.combo);
+      burst(e.x, e.y, TIERS[e.tier].color, 16);
+      S.kills += 1;
+    }
+    S.enemies = [];
+    S.score += Math.round(gained * p.scoreMult);
+    S.shake = 14; S.flash = 0.3;
+    announce("NOVA!");
+    tone(140, 0.5, "sawtooth", 0.12, -80);
+  }
+  if (card.id !== "secondwind" && card.id !== "nova") S.owned.push(card.id);
   renderTray();
   sfx.pick();
   S.mode = "playing";
@@ -195,7 +208,8 @@ function endRun(reason = "time") {
   $("over-rank").textContent = rankForScore(S.score);
   $("over-score").textContent = S.score.toLocaleString();
   $("over-stats").textContent =
-    `${S.kills} eliminations · ${acc}% accuracy · +${bonus.toLocaleString()} accuracy bonus · seed ${dailySeed()}`;
+    `${S.kills} eliminations · ${acc}% accuracy · survived ${Math.min(GAME_SECONDS, Math.round(S.elapsed))}s · HP left ${S.hp}/${S.maxHp}`;
+  $("over-seed").textContent = `DAILY SEED ${dailySeed().toUpperCase()} · CLUTCH CALL`;
   $("save-form").hidden = false;
   renderBoard($("over-board"));
   show("screen-over");
@@ -209,12 +223,14 @@ const TIERS = {
   runner: { r: 12, hp: 1, speed: 175, color: "#ffc53d", shape: "tri" },
   tank:   { r: 28, hp: 6, speed: 52,  color: "#b26bff", shape: "hex" },
   core:   { r: 18, hp: 3, speed: 80,  color: "#29c7ff", shape: "diamond" },
+  dasher: { r: 15, hp: 2, speed: 70,  color: "#ff7a1a", shape: "chevron" },
 };
 function spawnEnemy() {
   const t = S.elapsed;
   const roll = S.rng();
   let tier = "grunt";
-  if (t > 20 && roll > 0.92) tier = "core";
+  if (t > 25 && roll > 0.9) tier = "dasher";
+  else if (t > 20 && roll > 0.92) tier = "core";
   else if (t > 12 && roll > 0.8) tier = "tank";
   else if (t > 6 && roll > 0.58) tier = "runner";
   const edge = Math.floor(S.rng() * 4);
@@ -228,7 +244,7 @@ function spawnEnemy() {
   S.enemies.push({
     ...pos, tier, r: base.r, hp: base.hp, maxHp: base.hp,
     speed: base.speed * ramp * (0.85 + S.rng() * 0.3),
-    wobble: S.rng() * Math.PI * 2, hitFlash: 0,
+    wobble: S.rng() * Math.PI * 2, hitFlash: 0, phase: "stalk", phaseT: 0.9 + S.rng() * 0.5, dashA: 0,
   });
 }
 function burst(x, y, color, n = 14) {
@@ -336,9 +352,26 @@ function update(dt) {
   // enemies chase player
   for (const e of S.enemies) {
     e.wobble += dt * 3;
-    const a = Math.atan2(p.y - e.y, p.x - e.x) + Math.sin(e.wobble) * 0.22;
-    e.x += Math.cos(a) * e.speed * dt;
-    e.y += Math.sin(a) * e.speed * dt;
+    if (e.tier === "dasher") {
+      e.phaseT -= dt;
+      if (e.phase === "stalk") {
+        const a = Math.atan2(p.y - e.y, p.x - e.x);
+        e.x += Math.cos(a) * e.speed * dt;
+        e.y += Math.sin(a) * e.speed * dt;
+        if (e.phaseT <= 0) { e.phase = "telegraph"; e.phaseT = 0.55; e.dashA = a; }
+      } else if (e.phase === "telegraph") {
+        e.dashA = Math.atan2(p.y - e.y, p.x - e.x);
+        if (e.phaseT <= 0) { e.phase = "dash"; e.phaseT = 0.45; tone(300, 0.18, "sawtooth", 0.05, 500); }
+      } else if (e.phase === "dash") {
+        e.x += Math.cos(e.dashA) * 540 * dt;
+        e.y += Math.sin(e.dashA) * 540 * dt;
+        if (e.phaseT <= 0) { e.phase = "stalk"; e.phaseT = 1.1; }
+      }
+    } else {
+      const a = Math.atan2(p.y - e.y, p.x - e.x) + Math.sin(e.wobble) * 0.22;
+      e.x += Math.cos(a) * e.speed * dt;
+      e.y += Math.sin(a) * e.speed * dt;
+    }
     e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
     if (p.invuln <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r) {
       // rammed: lose 1 HP, combo breaks, brief shield, enemy pops
@@ -440,6 +473,24 @@ function drawShape(e) {
       const ang = (i * Math.PI) / 3 + S.elapsed * 0.6;
       const px = x + Math.cos(ang) * r, py = y + Math.sin(ang) * r;
       i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else if (TIERS[e.tier].shape === "chevron") {
+    const a = e.phase === "dash" || e.phase === "telegraph" ? e.dashA : Math.atan2(S.player.y - y, S.player.x - x);
+    const flash = e.phase === "telegraph" && Math.floor(performance.now() / 90) % 2 === 0;
+    if (e.phase === "telegraph") {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,122,26,.5)"; ctx.setLineDash([8, 8]); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(e.dashA) * 260, y + Math.sin(e.dashA) * 260); ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+    }
+    ctx.fillStyle = flash ? "#ffffff" : c;
+    for (const [ox, oy] of [[1.3, 0], [-0.5, 0.95], [-0.1, 0], [-0.5, -0.95]]) {
+      const px = x + (ox * Math.cos(a) - oy * Math.sin(a)) * r;
+      const py = y + (ox * Math.sin(a) + oy * Math.cos(a)) * r;
+      ox === 1.3 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
     }
     ctx.closePath();
   } else {

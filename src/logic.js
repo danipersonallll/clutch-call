@@ -40,11 +40,12 @@ export const CARDS = [
   { id: "magnet", name: "CORE MAGNET", desc: "Pickups fly to you", icon: "◎" },
   { id: "overclock", name: "OVERCLOCK", desc: "Move speed +25%, score +10%", icon: "⚡" },
   { id: "secondwind", name: "SECOND WIND", desc: "+8 seconds and +1 HP", icon: "↺" },
+  { id: "nova", name: "NOVA BOMB", desc: "Clear every enemy on screen now", icon: "✸" },
 ];
 
 /** Pick 3 distinct cards for a draft, deterministic from the run RNG. */
 export function draftCards(rng, owned = []) {
-  const pool = CARDS.filter((c) => c.id === "secondwind" || !owned.includes(c.id));
+  const pool = CARDS.filter((c) => c.id === "secondwind" || c.id === "nova" || !owned.includes(c.id));
   const picks = [];
   const copy = [...pool];
   while (picks.length < 3 && copy.length > 0) {
@@ -56,7 +57,7 @@ export function draftCards(rng, owned = []) {
 
 /** Score for a kill: base by target tier, combo multiplier, accuracy bonus at end. */
 export function killScore(tier, combo) {
-  const base = { grunt: 100, runner: 150, tank: 300, core: 500 }[tier] ?? 100;
+  const base = { grunt: 100, runner: 150, tank: 300, core: 500, dasher: 250 }[tier] ?? 100;
   const mult = 1 + Math.min(combo, 20) * 0.1;
   return Math.round(base * mult);
 }
