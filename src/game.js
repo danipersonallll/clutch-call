@@ -18,6 +18,35 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
+// ---------- sound ----------
+let AC = null, muted = localStorage.getItem("clutch-call-muted") === "1";
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, dur, type = "square", vol = 0.05, slide = 0) {
+  if (muted) return;
+  try {
+    const ac = audio(), o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = freq;
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), ac.currentTime + dur);
+    g.gain.setValueAtTime(vol, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + dur);
+  } catch {}
+}
+const sfx = {
+  shoot: () => tone(880, 0.06, "square", 0.018, -520),
+  kill: () => tone(520, 0.12, "triangle", 0.06, 380),
+  rammed: () => tone(160, 0.25, "sawtooth", 0.09, -90),
+  pickup: () => { tone(990, 0.09, "sine", 0.06); setTimeout(() => tone(1320, 0.12, "sine", 0.06), 60); },
+  draft: () => { tone(660, 0.1, "triangle", 0.06); setTimeout(() => tone(880, 0.14, "triangle", 0.06), 90); },
+  pick: () => tone(1180, 0.16, "triangle", 0.07, 240),
+  over: () => { tone(440, 0.22, "triangle", 0.07); setTimeout(() => tone(330, 0.3, "triangle", 0.07), 200); },
+};
+
 // ---------- state ----------
 const S = {
   mode: "menu", // menu | playing | draft | paused | over
@@ -74,7 +103,9 @@ function show(id) {
   $("card-tray").hidden = $("hud").hidden;
 }
 function startRun() {
+  audio();
   resetRun();
+  for (let i = 0; i < 4; i++) spawnEnemy();
   S.mode = "playing";
   show(null);
 }
@@ -92,6 +123,7 @@ function openDraft() {
     btn.addEventListener("click", () => pickCard(Number(btn.dataset.i)));
   }
   show("screen-draft");
+  sfx.draft();
 }
 function pauseRun() {
   if (S.mode !== "playing") return;
@@ -116,6 +148,7 @@ function pickCard(i) {
   if (card.id === "secondwind") { S.timeLeft += 8; S.hp = Math.min(S.maxHp, S.hp + 1); }
   if (card.id !== "secondwind") S.owned.push(card.id);
   renderTray();
+  sfx.pick();
   S.mode = "playing";
   show(null);
 }
@@ -135,6 +168,7 @@ function endRun(reason = "time") {
   $("save-form").hidden = false;
   renderBoard($("over-board"));
   show("screen-over");
+  sfx.over();
   $("player-name").focus();
 }
 
@@ -213,6 +247,7 @@ function update(dt) {
       });
     }
     S.shots += angles.length;
+    sfx.shoot();
   }
 
   // combo decay
@@ -221,11 +256,11 @@ function update(dt) {
 
   // spawn curve: faster as the clock runs down
   S.spawnTimer -= dt;
-  const interval = Math.max(0.32, 1.05 - S.elapsed * 0.009);
-  if (S.spawnTimer <= 0 && S.enemies.length < 42) {
+  const interval = Math.max(0.3, 0.82 - S.elapsed * 0.006);
+  if (S.spawnTimer <= 0 && S.enemies.length < 46) {
     S.spawnTimer = interval;
     spawnEnemy();
-    if (S.elapsed > 45 && S.rng() > 0.55) spawnEnemy();
+    if (S.elapsed > 35 && S.rng() > 0.5) spawnEnemy();
   }
 
   // enemies chase player
@@ -239,6 +274,7 @@ function update(dt) {
       // rammed: lose 1 HP, combo breaks, brief shield, enemy pops
       S.combo = 0; p.invuln = 1.2; S.shake = 9; S.flash = 0.25;
       S.hp -= 1;
+      sfx.rammed();
       burst(e.x, e.y, "#ffffff", 18);
       e.hp = 0; e.rammed = true;
       if (S.hp <= 0) { S.hp = 0; endRun("hp"); return; }
@@ -264,6 +300,7 @@ function update(dt) {
   for (const e of S.enemies) {
     if (e.hp <= 0 && !e.rammed) {
       S.kills += 1; S.combo += 1; S.comboTimer = 2.5;
+      sfx.kill();
       S.score += Math.round(killScore(e.tier, S.combo) * p.scoreMult);
       burst(e.x, e.y, TIERS[e.tier].color, e.tier === "tank" ? 30 : 14);
       if (e.tier === "core" || S.rng() > 0.86) {
@@ -281,6 +318,7 @@ function update(dt) {
     if (d < p.r + pk.r + 4) {
       pk.life = 0; S.comboTimer = 2.5;
       if (S.hp < S.maxHp && S.rng() > 0.55) S.hp += 1; else S.score += 250;
+      sfx.pickup();
       burst(pk.x, pk.y, "#ffc53d", 10);
     }
   }
@@ -420,6 +458,11 @@ window.addEventListener("keydown", (e) => {
   keys[e.key.toLowerCase()] = true;
   if (S.mode === "draft" && ["1", "2", "3"].includes(e.key)) pickCard(Number(e.key) - 1);
   if (S.mode === "menu" && (e.key === "Enter" || e.key === " ")) startRun();
+  if (e.key.toLowerCase() === "m") {
+    muted = !muted;
+    localStorage.setItem("clutch-call-muted", muted ? "1" : "0");
+    $("btn-mute").textContent = muted ? "🔇" : "🔊";
+  }
   if ((e.key === "Escape" || e.key.toLowerCase() === "p") && (S.mode === "playing" || S.mode === "paused")) {
     S.mode === "playing" ? pauseRun() : resumeRun();
   }
@@ -464,6 +507,12 @@ canvas.addEventListener("touchcancel", endTouch);
 // ---------- buttons ----------
 $("btn-start").addEventListener("click", startRun);
 $("btn-pause").addEventListener("click", pauseRun);
+$("btn-mute").textContent = muted ? "🔇" : "🔊";
+$("btn-mute").addEventListener("click", () => {
+  muted = !muted;
+  localStorage.setItem("clutch-call-muted", muted ? "1" : "0");
+  $("btn-mute").textContent = muted ? "🔇" : "🔊";
+});
 $("btn-resume").addEventListener("click", resumeRun);
 $("btn-restart").addEventListener("click", startRun);
 $("btn-pause-menu").addEventListener("click", () => {
