@@ -36,8 +36,12 @@
       <div><strong>AIM + FIRE</strong><span>Mouse hold or Space / right touch</span></div>
       <div><strong>DRAFT</strong><span>Pick 1 card every 15s</span></div>
     </div>
-    <button id="btn-start" class="cta">▶ START RUN</button>
+    <div class="row">
+      <button id="btn-start" class="cta">▶ START RUN</button>
+      <button id="btn-duel" class="ghost">⚔ DUEL 2P</button>
+    </div>
     <p class="seed" id="seed-label"></p>
+    <div class="qr-box"><img src="assets/qr-play.png" alt="QR code to play CLUTCH CALL on your phone" width="92" height="92"><span>SCAN TO PLAY<br>ON YOUR PHONE</span></div>
     <div class="board">
       <h2>BOOTH LEADERBOARD</h2>
       <ol id="menu-board"></ol>
@@ -85,8 +89,16 @@
     </div>
     <div class="row">
       <button id="btn-again" class="cta">↻ PLAY AGAIN</button>
+      <button id="btn-download" class="ghost">⬇ SCORE CARD</button>
       <button id="btn-menu" class="ghost">MENU</button>
     </div>
+  </section>
+  <section id="screen-board" class="screen" hidden>
+    <p class="eyebrow">CLUTCH CALL · BOOTH DISPLAY</p>
+    <h2 class="draft-title">LEADERBOARD</h2>
+    <p class="stats" id="board-now">Waiting for the next player…</p>
+    <div class="board big"><ol id="board-list"></ol></div>
+    <p class="seed" id="board-seed"></p>
   </section>
 </main>
 <script type="module" src="src/game.js"></script>

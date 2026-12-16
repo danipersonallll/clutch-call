@@ -62,7 +62,7 @@ const S = {
   score: 0, combo: 0, comboTimer: 0, shots: 0, hits: 0, kills: 0,
   owned: [], draftPicks: [], shake: 0, flash: 0, elapsed: 0, hp: 3, maxHp: 3,
   player: null, bullets: [], enemies: [], particles: [], pickups: [],
-  spawnTimer: 0, saved: false, floaters: [], countT: 0, attract: false, lastWholeSec: 90, comboMark: 0,
+  spawnTimer: 0, saved: false, floaters: [], countT: 0, attract: false, duel: null, hitstop: 0, lastWholeSec: 90, comboMark: 0,
 };
 const keys = {};
 const mouse = { x: W / 2, y: H / 3, down: false };
@@ -188,6 +188,7 @@ function pickCard(i) {
     S.score += Math.round(gained * p.scoreMult);
     S.shake = 14; S.flash = 0.3;
     announce("NOVA!");
+    S.hitstop = Math.max(S.hitstop, 0.09);
     tone(140, 0.5, "sawtooth", 0.12, -80);
   }
   if (card.id !== "secondwind" && card.id !== "nova") S.owned.push(card.id);
@@ -204,7 +205,20 @@ function endRun(reason = "time") {
   const bonus = accuracyBonus(S.shots, S.hits);
   S.score += bonus;
   const acc = S.shots ? Math.round((S.hits / S.shots) * 100) : 0;
-  $("over-eyebrow").textContent = reason === "hp" ? "KNOCKED OUT — FINAL CALL" : "TIME — FINAL CALL";
+  if (S.duel && S.duel.turn === 1) {
+    S.duel.p1 = S.score;
+    $("over-eyebrow").textContent = `PLAYER 1 — ${S.score.toLocaleString()} · PLAYER 2, YOUR TURN`;
+    $("btn-again").textContent = "⚔ PLAYER 2 START";
+  } else if (S.duel && S.duel.turn === 2) {
+    const p1 = S.duel.p1, p2 = S.score;
+    $("over-eyebrow").textContent = p1 === p2 ? `DRAW ${p1.toLocaleString()} — ${p2.toLocaleString()}` :
+      `${p1 > p2 ? "PLAYER 1" : "PLAYER 2"} WINS ${Math.max(p1, p2).toLocaleString()} — ${Math.min(p1, p2).toLocaleString()}`;
+    $("btn-again").textContent = "↻ PLAY AGAIN";
+    S.duel = null;
+  } else {
+    $("over-eyebrow").textContent = reason === "hp" ? "KNOCKED OUT — FINAL CALL" : "TIME — FINAL CALL";
+    $("btn-again").textContent = "↻ PLAY AGAIN";
+  }
   $("over-rank").textContent = rankForScore(S.score);
   $("over-score").textContent = S.score.toLocaleString();
   $("stat-kills").textContent = S.kills;
@@ -316,6 +330,9 @@ function update(dt) {
   p.x = Math.max(p.r, Math.min(W - p.r, p.x + (mx / mag) * p.speed * dt * (mx || my ? 1 : 0)));
   p.y = Math.max(p.r, Math.min(H - p.r, p.y + (my / mag) * p.speed * dt * (mx || my ? 1 : 0)));
   p.invuln = Math.max(0, p.invuln - dt);
+  if ((dx || dy) && S.rng() > 0.35) {
+    S.particles.push({ x: p.x - dx * 16, y: p.y - dy * 16, vx: -dx * 40, vy: -dy * 40, life: 0.32, color: "#29c7ff" });
+  }
 
   // aim + fire
   const aiming = touchAim.id !== null;
@@ -406,6 +423,7 @@ function update(dt) {
     if (e.hp <= 0 && !e.rammed) {
       S.kills += 1; S.combo += 1; S.comboTimer = 2.5;
       sfx.kill();
+      if (e.tier === "tank" || e.tier === "core" || e.tier === "dasher") S.hitstop = Math.max(S.hitstop, 0.045);
       const gained = Math.round(killScore(e.tier, S.combo) * p.scoreMult);
       S.score += gained;
       S.floaters.push({ x: e.x, y: e.y - 14, text: "+" + gained, life: 0.8 });
@@ -675,7 +693,8 @@ canvas.addEventListener("touchend", endTouch);
 canvas.addEventListener("touchcancel", endTouch);
 
 // ---------- buttons ----------
-$("btn-start").addEventListener("click", startRun);
+$("btn-start").addEventListener("click", () => { S.duel = null; startRun(); });
+$("btn-duel").addEventListener("click", () => { S.duel = { turn: 1, p1: null }; startRun(); });
 $("btn-pause").addEventListener("click", pauseRun);
 $("btn-mute").textContent = muted ? "🔇" : "🔊";
 $("btn-mute").addEventListener("click", () => {
@@ -691,7 +710,11 @@ $("btn-pause-menu").addEventListener("click", () => {
   show("screen-menu");
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) pauseRun(); });
-$("btn-again").addEventListener("click", startRun);
+$("btn-again").addEventListener("click", () => {
+  if (S.duel && S.duel.turn === 1 && S.duel.p1 !== null) S.duel.turn = 2;
+  startRun();
+});
+$("btn-download").addEventListener("click", downloadScoreCard);
 $("btn-menu").addEventListener("click", () => {
   idleSince = performance.now();
   S.mode = "menu"; S.enemies = []; S.bullets = []; S.particles = []; S.pickups = [];
@@ -708,6 +731,57 @@ $("save-form").addEventListener("submit", (e) => {
   $("save-form").hidden = true;
   renderBoard($("over-board"));
 });
+
+function downloadScoreCard() {
+  const c = document.createElement("canvas");
+  c.width = 1080; c.height = 1080;
+  const x = c.getContext("2d");
+  const bg = x.createLinearGradient(0, 0, 1080, 1080);
+  bg.addColorStop(0, "#0e3568"); bg.addColorStop(0.55, "#081f3d"); bg.addColorStop(1, "#06182e");
+  x.fillStyle = bg; x.fillRect(0, 0, 1080, 1080);
+  x.strokeStyle = "#ffc53d"; x.lineWidth = 10;
+  x.strokeRect(36, 36, 1008, 1008);
+  x.textAlign = "center";
+  x.fillStyle = "#29c7ff"; x.font = "900 44px system-ui, sans-serif";
+  x.fillText("CLUTCH CALL", 540, 170);
+  x.fillStyle = "#ffc53d"; x.font = "italic 900 120px system-ui, sans-serif";
+  x.fillText(rankForScore(S.score), 540, 330);
+  x.fillStyle = "#ffffff"; x.font = "900 210px system-ui, sans-serif";
+  x.fillText(S.score.toLocaleString(), 540, 560);
+  x.font = "700 46px system-ui, sans-serif"; x.fillStyle = "#bcd6f5";
+  const acc = S.shots ? Math.round((S.hits / S.shots) * 100) : 0;
+  x.fillText(`${S.kills} eliminations · ${acc}% accuracy`, 540, 680);
+  x.fillText(`survived ${Math.min(GAME_SECONDS, Math.round(S.elapsed))}s · HP left ${S.hp}/${S.maxHp}`, 540, 750);
+  x.fillStyle = "#29c7ff"; x.font = "800 38px system-ui, sans-serif";
+  x.fillText(`DAILY SEED ${dailySeed().toUpperCase()}`, 540, 880);
+  x.fillStyle = "#8fb8dd"; x.font = "600 34px system-ui, sans-serif";
+  x.fillText("danipersonallll.github.io/clutch-call", 540, 950);
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/png");
+  a.download = `clutch-call-${S.score}.png`;
+  a.click();
+}
+
+// ---------- booth display (?board=1) ----------
+const IS_BOARD = new URLSearchParams(location.search).has("board");
+const bc = "BroadcastChannel" in window ? new BroadcastChannel("clutch-call") : null;
+if (bc && !IS_BOARD) {
+  setInterval(() => {
+    bc.postMessage({ mode: S.mode, score: S.score, hp: S.hp, time: Math.max(0, Math.ceil(S.timeLeft)), attract: S.attract });
+  }, 400);
+}
+function renderBoothBoard(now) {
+  const board = loadBoard();
+  $("board-list").innerHTML = board.length
+    ? board.map((e, i) => `<li><span>${i + 1}. ${escapeHtml(e.name)}</span><strong>${e.score.toLocaleString()}</strong></li>`).join("")
+    : "<li><span>No runs yet — be the first call.</span></li>";
+  $("board-seed").textContent = `DAILY SEED ${dailySeed().toUpperCase()} · SCAN THE QR AT THE BOOTH TO PLAY`;
+  if (now) {
+    $("board-now").textContent = now.mode === "playing" && !now.attract
+      ? `NOW PLAYING — ${now.score.toLocaleString()} pts · HP ${now.hp}/3 · ${now.time}s left`
+      : "Waiting for the next player…";
+  }
+}
 
 // ---------- boot ----------
 $("seed-label").textContent = `DAILY SEED ${dailySeed().toUpperCase()} · SAME ARENA FOR EVERYONE TODAY`;
