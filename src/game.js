@@ -207,8 +207,10 @@ function endRun(reason = "time") {
   $("over-eyebrow").textContent = reason === "hp" ? "KNOCKED OUT — FINAL CALL" : "TIME — FINAL CALL";
   $("over-rank").textContent = rankForScore(S.score);
   $("over-score").textContent = S.score.toLocaleString();
-  $("over-stats").textContent =
-    `${S.kills} eliminations · ${acc}% accuracy · survived ${Math.min(GAME_SECONDS, Math.round(S.elapsed))}s · HP left ${S.hp}/${S.maxHp}`;
+  $("stat-kills").textContent = S.kills;
+  $("stat-acc").textContent = acc + "%";
+  $("stat-survived").textContent = Math.min(GAME_SECONDS, Math.round(S.elapsed)) + "s";
+  $("stat-hp").textContent = `${S.hp}/${S.maxHp}`;
   $("over-seed").textContent = `DAILY SEED ${dailySeed().toUpperCase()} · CLUTCH CALL`;
   $("save-form").hidden = false;
   renderBoard($("over-board"));
