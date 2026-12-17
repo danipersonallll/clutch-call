@@ -54,3 +54,37 @@
 - JetBrains support replied asking for the Junie CLI logs from `$HOME/.junie`.
   Uploaded a logs-only zip (credential files deliberately excluded) to
   uploads.jetbrains.com and replied with the upload ID the same evening.
+
+### 2026-12-16 (evening) — Booth polish sprint, playtested on laptop + phone
+- Junie stayed license-blocked, so the evening build continued in the
+  WebStorm-opened repo with the same test-first loop: `npm test` green
+  (10/10 after two new leaderboard-safety tests) before each push.
+- Shipped in one evening, each step playtested by the developer:
+  pause (Esc/P + HUD button, auto-pause on tab hide), hold-Space firing
+  for trackpad players, a network-first service worker after a stale
+  cache hid the new build, 3 HP with knockout (timer stays 90s), busier
+  spawn pacing, WebAudio synth SFX, attract mode, 3-2-1 countdown,
+  score floaters/combo announcements/low-HP vignette, a telegraphed
+  Dasher enemy, a Nova Bomb draft card, a holographic score card with
+  downloadable 1080x1080 PNG, hotseat 2P duel on the same daily seed,
+  a `?board=1` booth display with live NOW PLAYING, and QR scan-to-play.
+- Playtesting caught what unit tests missed: a particle-trail patch used
+  undefined `dx/dy` and froze every frame on phone and laptop. Fixed in
+  `13acb70`; from then on every patch must pass a simulated-gameplay QA
+  run (`?qa=1`) plus screenshots of menu/countdown/draft/pause/board/
+  score-card before it is called done. A daily QA check runs until the
+  13 Jan 2027 deadline.
+- Developer confirmed the fixed build runs on both laptop and phone.
+
+### 2026-12-17 — Junie block: support answer + pushback
+- JetBrains support replied (16 Dec, 21:53 WIB): the Junie license block
+  cannot be lifted manually, even after a specialist check; it should
+  clear automatically once a payment card is added to the account.
+- No card was added. These are free hackathon participant licenses with
+  no payment method on purpose, so nothing auto-renews in Feb 2027.
+- Replied asking for written confirmation that adding a card charges
+  nothing now, how to disable automatic renewal immediately after, or
+  another verification/escalation path for hackathon participant
+  licenses. Waiting on that answer; WebStorm workflow continues either
+  way, and the first real Junie session will be logged here when the
+  block clears.
